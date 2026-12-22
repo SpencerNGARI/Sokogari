@@ -18,5 +18,7 @@ dependencies = [
     "matplotlib",
     "xgboost",
     "tabulate",
+    "streamlit",
+    "plotly",
     "pytest",
 ]

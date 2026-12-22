@@ -19,16 +19,17 @@ Which sourcing route, vehicle type and customer payment mode produce the best ma
 ## Architecture
 
 ```
-Real anchors              Warehouse        Transform              Serve / analyse             Planned
+Real anchors              Warehouse        Transform              Serve / analyse
 KRA CRSP + template  ┐
-CBK FX rates         ├─>  DuckDB (raw) ─> dbt: 7 seeds, 19 models ─> Metabase (Docker+Postgres)   Streamlit
-KNBS registrations   ┘                     113 passing tests          Power BI (DAX + RLS)         (not built)
+CBK FX rates         ├─>  DuckDB (raw) ─> dbt: 7 seeds, 19 models ─> Metabase (Docker+Postgres)
+KNBS registrations   ┘                     113 passing tests          Power BI (DAX + RLS)
 Simulated yard + transit data (src/sim) ─> raw_sim ┘                  MLflow + SHAP (src/models)
+                                                                         Streamlit app (src/app)
 ```
 
 - 19 dbt models (staging, intermediate, marts), 7 seeds; `dbt test` = 113 pass + 1 expected warning (2 Mazda MX-30 rows with no CRSP value).
 - The KRA 2017 Toyota Auris worked example is the unit test for the duty macro ([test](dbt_project/tests/test_kra_auris_worked_example.sql)).
-- Metabase/Postgres/Docker and Power BI files are specs and scripts; they were **not run end to end** here. Streamlit is planned and not in this repo.
+- Metabase/Postgres/Docker and Power BI files are specs and scripts; they were **not run end to end** here. The Streamlit app was exercised headlessly (Streamlit `AppTest`) but not reviewed in a browser.
 
 ## Data: real vs simulated
 
@@ -70,6 +71,14 @@ D="--project-dir dbt_project --profiles-dir dbt_project"
 .venv/Scripts/python src/models/train_hp_default_risk.py
 .venv/Scripts/mlflow ui --backend-store-uri sqlite:///artifacts/mlflow/mlflow.db
 ```
+
+Scenario app (reads the DuckDB warehouse read-only; four tabs: overview, KRA duty simulator, FX sensitivity, transit and credit risk):
+
+```bash
+.venv/Scripts/streamlit run src/app/scenario_app.py
+```
+
+`requirements-streamlit.txt` lists the minimal packages for the app alone. The warehouse file is git-ignored, so a hosted deployment (e.g. Streamlit Community Cloud) also needs `data/warehouse/sokogari.duckdb` supplied.
 
 BI layer (needs Docker running): see [bi/metabase/README.md](bi/metabase/README.md). Repo checks as run in CI:
 `.venv/Scripts/python -m compileall src/`, `.venv/Scripts/python -m pytest tests`, `.venv/Scripts/dbt parse $D`.
@@ -113,6 +122,7 @@ data/simulated/  synthetic yard and transit data (git-ignored CSVs)
 data/warehouse/  DuckDB file (git-ignored)
 src/ingest/      ingestion code          src/sim/     simulators
 src/export/      DuckDB -> Postgres sync  src/models/  ML demos
+src/app/         Streamlit scenario app
 dbt_project/     seeds, staging, intermediate, marts, tests
 bi/              Metabase and Power BI specs
 docs/            documentation   artifacts/   ML summaries, plots, MLflow store
