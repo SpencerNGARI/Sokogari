@@ -65,10 +65,33 @@ def kpi(col, label: str, value: str) -> None:
                  unsafe_allow_html=True)
 
 
-def style(fig: go.Figure, h: int = 420) -> go.Figure:
-    fig.update_layout(template="plotly_white", height=h, margin=dict(l=10, r=10, t=40, b=10),
-                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0), font=dict(size=12))
+PM_SHORT = {"cash_full": "Cash", "hire_purchase": "Hire purchase", "bank_sacco_finance": "Bank/Sacco",
+            "trade_in_top_up": "Trade-in", "layby": "Layby", "order_on_demand": "On demand"}
+ROUTE_SHORT = {"direct_import": "Direct import", "jp_auction": "JP auction", "local_trade_in": "Local trade-in",
+               "consignment": "Consignment"}
+
+
+def style_fig(fig: go.Figure, height: int = 400, tall_bottom: bool = False) -> go.Figure:
+    """Shared Plotly layout: no embedded title (rendered above the chart), legend below, explicit margins.
+
+    tall_bottom=True is for angled / multi-level x tick labels: bottom margin 100 -> 150 and the legend is
+    anchored to the bottom of the figure (not the plot area) so it cannot collide with the tick labels.
+    """
+    legend = dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5, title_text="")
+    if tall_bottom:
+        legend.update(yref="container", yanchor="bottom", y=0.0)
+    fig.update_layout(
+        template="plotly_white", height=height, title_text="", font=dict(size=12),
+        margin=dict(l=40, r=20, t=30, b=150 if tall_bottom else 85), legend=legend)
+    fig.update_xaxes(title_standoff=12, automargin=True)
+    fig.update_yaxes(title_standoff=12, automargin=True)
     return fig
+
+
+def show_chart(title: str, fig: go.Figure, height: int = 400, tall_bottom: bool = False, container=st) -> None:
+    """Chart title as Markdown above the chart; the figure itself carries no title."""
+    container.markdown(f"**{title}**")
+    container.plotly_chart(style_fig(fig, height, tall_bottom), width="stretch")
 
 
 # ---------------------------------------------------------------- header
@@ -103,15 +126,19 @@ with tab1:
                "Average gross margin is the simple mean over sold units.")
 
     mart = q("select * from marts.mart_route_payment_summary order by acq_mode, payment_mode")
-    mart["combo"] = mart.acq_mode + " / " + mart.payment_mode
+    # two-level category axis (route above payment mode) keeps tick labels short; hover shows full names
+    x = [mart.acq_mode.map(ROUTE_SHORT), mart.payment_mode.map(PM_SHORT)]
+    hover = mart.acq_mode + " / " + mart.payment_mode
     fig = go.Figure()
-    fig.add_bar(x=mart.combo, y=mart.avg_gross_margin_pct, name="Avg gross margin %", marker_color=C_BASE,
-                customdata=mart.unit_count, hovertemplate="%{x}<br>margin %{y:.1%}<br>%{customdata} units<extra></extra>")
-    fig.add_bar(x=mart.combo, y=mart.default_rate, name="Default rate (90+ DPD)", marker_color=C_NEG,
-                customdata=mart.unit_count, hovertemplate="%{x}<br>default %{y:.1%}<br>%{customdata} units<extra></extra>")
-    fig.update_layout(barmode="group", yaxis_tickformat=".0%", xaxis_tickangle=-60,
-                      title="Gross margin and default rate by route / payment mode")
-    st.plotly_chart(style(fig, 520))
+    fig.add_bar(x=x, y=mart.avg_gross_margin_pct, name="Avg gross margin %", marker_color=C_BASE,
+                customdata=list(zip(hover, mart.unit_count)),
+                hovertemplate="%{customdata[0]}<br>margin %{y:.1%}<br>%{customdata[1]} units<extra></extra>")
+    fig.add_bar(x=x, y=mart.default_rate, name="Default rate (90+ DPD)", marker_color=C_NEG,
+                customdata=list(zip(hover, mart.unit_count)),
+                hovertemplate="%{customdata[0]}<br>default %{y:.1%}<br>%{customdata[1]} units<extra></extra>")
+    fig.update_layout(barmode="group", yaxis_tickformat=".0%")
+    fig.update_xaxes(tickangle=-45)
+    show_chart("Gross margin and default rate by route / payment mode", fig, 540, tall_bottom=True)
 
     def cell(a: str, p: str) -> pd.Series:
         return mart[(mart.acq_mode == a) & (mart.payment_mode == p)].iloc[0]
@@ -197,18 +224,18 @@ with tab2:
     with right:
         parts = ["CIF (customs value)", "Import duty", "Excise", "VAT", "RDL", "IDF"]
         wf = go.Figure(go.Waterfall(
-            x=parts + ["Landed (CIF + duties)"], measure=["relative"] * 6 + ["total"],
+            x=["CIF", "Import duty", "Excise", "VAT", "RDL", "IDF", "Landed"], measure=["relative"] * 6 + ["total"],
             y=[scen[p] for p in parts] + [0], text=[f"{scen[p]:,.0f}" for p in parts] + [f"{scen['CIF + duties']:,.0f}"],
             textposition="outside", connector=dict(line=dict(color=C_MUTED)),
             increasing=dict(marker=dict(color=C_BLUE)), totals=dict(marker=dict(color=C_BASE))))
-        wf.update_layout(title="Scenario build-up (KSh)", showlegend=False, yaxis_tickformat=",")
-        st.plotly_chart(style(wf, 380))
+        wf.update_layout(showlegend=False, yaxis_tickformat=",")
+        show_chart("Scenario build-up (KSh)", wf, 380, container=right)
 
     stack = go.Figure()
     for p, col in zip(parts, [C_BASE, C_BLUE, C_AMBER, "#64748B", "#93C5FD", "#FCD34D"]):
         stack.add_bar(y=["Baseline", "Scenario"], x=[base[p], scen[p]], name=p, orientation="h", marker_color=col)
-    stack.update_layout(barmode="stack", title="Composition: baseline vs scenario", xaxis_tickformat=",")
-    st.plotly_chart(style(stack, 260))
+    stack.update_layout(barmode="stack", xaxis_tickformat=",")
+    show_chart("Composition: baseline vs scenario (KSh)", stack, 330)
     st.caption("Rates are unverified assumptions (seed_kra_tax_rates, verified_flag = false). Verify against the "
                "Gazette and iCMS before using any figure.")
 
@@ -248,8 +275,7 @@ with tab3:
                     secondary_y=True)
     fig.update_yaxes(title_text="KES per USD", secondary_y=False)
     fig.update_yaxes(title_text="KES per JPY", secondary_y=True, showgrid=False)
-    fig.update_layout(title="CBK daily rates")
-    st.plotly_chart(style(fig, 340))
+    show_chart("CBK daily rates", fig, 380)
     st.caption("JPY is quoted per 100 yen by CBK and divided by 100 here; confirm the quote convention.")
 
 # ================================================================ 4. Transit & credit risk
@@ -263,18 +289,22 @@ with tab4:
     for flow, name in [("transit_sct_rects", "Transit (SCT / RECTS)"), ("cleared_reexport_assumed", "Cleared re-export (assumed)")]:
         d = tr[tr.flow_type == flow].set_index("dest_country").reindex(countries)
         vals = d.avg_net_margin_pct
-        f1.add_bar(x=countries, y=vals, name=name,
+        hatch = "/" if flow == "cleared_reexport_assumed" else ""
+        f1.add_bar(x=countries, y=vals, name=name, legendgroup=flow, showlegend=False,
                    marker=dict(color=[C_NEG if (pd.notna(v) and v < 0) else FLOW_COLORS[flow] for v in vals],
-                               pattern_shape="/" if flow == "cleared_reexport_assumed" else ""),
+                               pattern_shape=hatch),
                    customdata=d.deals, hovertemplate="%{x}<br>%{y:.1%}<br>%{customdata} deals<extra></extra>")
-    f1.update_layout(barmode="group", title="Average net margin % by corridor (red = negative; hatched = cleared re-export)", yaxis_tickformat=".0%")
-    a.plotly_chart(style(f1, 380))
+        # empty marker trace: legend swatch (keeps the bar widths unchanged) shows the flow colour even when its first bar is negative (red)
+        f1.add_scatter(x=[None], y=[None], mode="markers", name=name, legendgroup=flow,
+                       marker=dict(symbol="square", size=11, color=FLOW_COLORS[flow]))
+    f1.update_layout(barmode="group", yaxis_tickformat=".0%")
+    show_chart("Average net margin % by corridor (red = negative; hatched = cleared re-export)", f1, 400, container=a)
     d = tr[tr.flow_type == "cleared_reexport_assumed"].set_index("dest_country").reindex(countries)
     f2 = go.Figure(go.Bar(x=countries, y=d.avg_breakeven_drawback_pct, marker_color=C_AMBER,
                           hovertemplate="%{x}<br>%{y:.0%}<extra></extra>"))
-    f2.add_hline(y=0.70, line_dash="dash", line_color=C_BASE, annotation_text="assumed drawback 70%")
-    f2.update_layout(title="Break-even duty drawback % (cleared re-export)", yaxis_tickformat=".0%")
-    b.plotly_chart(style(f2, 380))
+    f2.add_hline(y=0.70, line_dash="dash", line_color=C_BASE)
+    f2.update_layout(yaxis_tickformat=".0%", showlegend=False)
+    show_chart("Break-even duty drawback % (cleared re-export; dashed line = assumed 70% drawback)", f2, 400, container=b)
     st.caption("Break-even drawback: share of Kenyan duties that must be recovered for net margin to reach zero. "
                "Values above 100% mean the deal loses money even with full recovery. No transit deals to TZ are modelled.")
 
@@ -290,11 +320,11 @@ with tab4:
     r["net_pct"] = (r.gm_kes - r.expected_loss_kes) / r.sales_kes
     r = r.sort_values("net_pct", ascending=False)
     f3 = go.Figure()
-    f3.add_bar(x=r.payment_mode, y=r.gm_pct, name="Gross margin %", marker_color=C_BASE)
-    f3.add_bar(x=r.payment_mode, y=r.net_pct, name=f"After expected default loss (LGD {lgd:.0%})",
+    f3.add_bar(x=r.payment_mode.map(PM_SHORT), y=r.gm_pct, name="Gross margin %", marker_color=C_BASE)
+    f3.add_bar(x=r.payment_mode.map(PM_SHORT), y=r.net_pct, name=f"After expected default loss (LGD {lgd:.0%})",
               marker_color=[C_NEG if v < 0 else C_BLUE for v in r.net_pct])
-    f3.update_layout(barmode="group", yaxis_tickformat=".0%", title="Margin before and after expected default loss")
-    st.plotly_chart(style(f3, 380))
+    f3.update_layout(barmode="group", yaxis_tickformat=".0%")
+    show_chart("Margin before and after expected default loss", f3, 400)
     show = r[["payment_mode", "sales_count", "default_rate", "gm_pct", "net_pct", "expected_loss_kes"]].rename(columns={
         "payment_mode": "Payment mode", "sales_count": "Sales", "default_rate": "Default rate (90+ DPD)",
         "gm_pct": "Gross margin %", "net_pct": "Net margin %", "expected_loss_kes": "Expected loss (KSh)"})
