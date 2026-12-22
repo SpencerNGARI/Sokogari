@@ -23,7 +23,7 @@ from kra_formula import AURIS, auris_check, calc_duties  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "data" / "warehouse" / "sokogari.duckdb"
-DEFAULT_DUCKDB_URL = "https://github.com/SpencerNGARI/Sokogari/releases/download/v1.0.0-data/sokogari.duckdb"
+DEFAULT_DUCKDB_URL = "https://github.com/SpencerNGARI/Sokogari/releases/download/v1.0/sokogari.duckdb"
 FINANCED = ("hire_purchase", "bank_sacco_finance", "layby")
 # Palette: slate = baseline, blue / amber = scenario or shocked, red ONLY for negative margins and defaults
 C_BASE, C_BLUE, C_AMBER, C_NEG, C_MUTED = "#0F172A", "#2563EB", "#D97706", "#DC2626", "#94A3B8"
