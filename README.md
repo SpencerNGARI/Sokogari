@@ -46,8 +46,8 @@ Windows, from the repo root (use `.venv/bin/...` on Linux/macOS). Needs Python 3
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python -c "import tomllib;print(*tomllib.load(open('pyproject.toml','rb'))['project']['dependencies'],sep='\n')" > requirements.txt
-.venv/Scripts/python -m pip install -r requirements.txt
+.venv/Scripts/python -c "import tomllib;print(*tomllib.load(open('pyproject.toml','rb'))['project']['dependencies'],sep='\n')" > requirements-full.txt
+.venv/Scripts/python -m pip install -r requirements-full.txt
 
 # 1. Load the real reference data into DuckDB (schema raw)
 .venv/Scripts/python src/ingest/run_all.py
@@ -78,7 +78,7 @@ Scenario app (reads the DuckDB warehouse read-only; four tabs: overview, KRA dut
 .venv/Scripts/streamlit run src/app/scenario_app.py
 ```
 
-`requirements-streamlit.txt` lists the minimal packages for the app alone. The warehouse file is git-ignored, so a hosted deployment (e.g. Streamlit Community Cloud) also needs `data/warehouse/sokogari.duckdb` supplied.
+`requirements.txt` (repo root) lists only the five packages the app needs, so Streamlit Community Cloud installs quickly; `requirements-streamlit.txt` is an identical copy. The full dependency list stays in `pyproject.toml`. The warehouse file is git-ignored, so a hosted deployment also needs `data/warehouse/sokogari.duckdb` supplied.
 
 BI layer (needs Docker running): see [bi/metabase/README.md](bi/metabase/README.md). Repo checks as run in CI:
 `.venv/Scripts/python -m compileall src/`, `.venv/Scripts/python -m pytest tests`, `.venv/Scripts/dbt parse $D`.
