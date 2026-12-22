@@ -1,0 +1,6 @@
+{
+  "include": ["src", "tests"],
+  "exclude": ["**/.venv", "**/node_modules", "dbt_project/target", "artifacts"],
+  "venvPath": ".",
+  "venv": ".venv"
+}

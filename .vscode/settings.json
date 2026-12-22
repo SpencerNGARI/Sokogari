@@ -1,0 +1,4 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.analysis.exclude": ["**/.venv", "dbt_project/target", "artifacts"]
+}
