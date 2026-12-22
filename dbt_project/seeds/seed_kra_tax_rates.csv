@@ -1,0 +1,14 @@
+tax_code,rate,base_rule,effective_from,effective_to,source_type,verified_flag
+IMPORT_DUTY,0.25,cif,2024-01-01,,kra_published_guide,false
+IMPORT_DUTY_AMBULANCE_HEARSE,0.00,cif,2024-01-01,,kra_published_guide,false
+EXCISE_PETROL_1000_1500,0.20,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_PETROL_1500_3000,0.25,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_PETROL_OVER_3000,0.35,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_DIESEL_UP_TO_1500,0.25,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_DIESEL_1500_2500,0.25,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_DIESEL_OVER_2500,0.35,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_HYBRID,0.25,cif_plus_duty,2024-01-01,,kra_published_guide,false
+EXCISE_ELECTRIC,0.10,cif_plus_duty,2024-01-01,,kra_published_guide,false
+VAT,0.16,cif_plus_duty_plus_excise,2024-01-01,,kra_published_guide,false
+RDL,0.020,cif,2024-01-01,,statutory_ref,false
+IDF,0.035,cif,2024-01-01,,statutory_ref,false

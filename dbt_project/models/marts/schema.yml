@@ -1,0 +1,107 @@
+version: 2
+models:
+  - name: fct_landed_cost_reference
+    columns:
+      - name: vehicle_id
+        tests: [not_null]
+      - name: age_years
+        tests: [not_null]
+      - name: route_code
+        tests:
+          - accepted_values: {values: [direct_import, jp_auction, local_trade_in, consignment]}
+      - name: landed_cost_kes
+        tests: [not_null]
+    data_tests:
+      - unique:
+          column_name: "(vehicle_id || '|' || age_years || '|' || route_code)"
+
+  - name: fct_yard_unit_economics
+    columns:
+      - name: acq_id
+        tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_sim_acquisitions'), field: acq_id}}
+      - name: landed_cost_kes
+        tests: [not_null]
+      - name: is_sold
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+      - name: is_over_60_days
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+      - name: is_over_90_days
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+      - name: gross_margin_kes
+        tests:
+          - not_null:
+              config: {where: "is_sold"}   # unsold stock has no sale price yet
+  - name: fct_customer_receivables
+    columns:
+      - name: acq_mode
+        tests:
+          - not_null
+          - accepted_values: {values: [direct_import, jp_auction, local_trade_in, consignment]}
+      - name: vehicle_id
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_kra_crsp_vehicles'), field: vehicle_id}}
+      - name: sale_id
+        tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_sim_sales'), field: sale_id}}
+      - name: total_due_kes
+        tests: [not_null]
+      - name: is_default_90plus
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+  - name: fct_receivables_by_payment_mode
+    columns:
+      - name: payment_mode
+        tests: [unique, not_null]
+  - name: mart_route_payment_summary
+    data_tests:
+      - unique:
+          column_name: "(acq_mode || '|' || payment_mode)"
+    columns:
+      - name: acq_mode
+        tests: [not_null]
+      - name: payment_mode
+        tests: [not_null]
+      - name: unit_count
+        tests: [not_null]
+
+  - name: fct_transit_reexport_economics
+    columns:
+      - name: deal_id
+        tests: [unique, not_null]
+      - name: flow_type
+        tests:
+          - accepted_values: {values: [transit_sct_rects, cleared_reexport_assumed]}
+      - name: dest_country
+        tests:
+          - accepted_values: {values: [UG, RW, BI, TZ, SS, DRC]}
+      - name: net_margin_kes
+        tests: [not_null]
+      - name: days_release_to_destination
+        tests: [not_null]
+      - name: fx_gain_loss_kes
+        tests: [not_null]
+      - name: has_unverified_rules
+        tests:
+          - accepted_values: {values: [true], quote: false}
+      - name: dest_duty_verified
+        tests:
+          - accepted_values: {values: [false], quote: false}
+      - name: reexport_tax_rule_unverified
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+  - name: mart_transit_flow_comparison
+    data_tests:
+      - unique:
+          column_name: "(dest_country || '|' || flow_type)"
+    columns:
+      - name: deals
+        tests: [not_null]

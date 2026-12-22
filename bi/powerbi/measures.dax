@@ -1,0 +1,160 @@
+// =====================================================================
+// Sokogari - DAX measure library
+// Model: see model_design.md. Create a blank table "_Measures" and add every measure to it.
+// Business logic (landed cost, margin, arrears, ageing flags, FX gain/loss) is computed in dbt;
+// these measures only aggregate those columns.
+// Snapshot measures (stock, ageing, capital) use REMOVEFILTERS ( dim_date ) because unsold units
+// have no sale date; they describe the position as of the dbt var sim_as_of_date.
+// =====================================================================
+
+// ---------- Volume & margin ----------
+
+Total Units Sold =
+CALCULATE (
+    COUNTROWS ( fct_yard_unit_economics ),
+    fct_yard_unit_economics[is_sold] = TRUE ()
+)
+
+Units In Stock =
+-- arrived and unsold (on the lot)
+CALCULATE (
+    COUNTROWS ( fct_yard_unit_economics ),
+    fct_yard_unit_economics[is_sold] = FALSE (),
+    NOT ISBLANK ( fct_yard_unit_economics[days_in_stock] ),
+    REMOVEFILTERS ( dim_date )
+)
+
+Avg Landed Cost (KES) =
+AVERAGE ( fct_yard_unit_economics[landed_cost_kes] )
+
+Total Gross Margin (KES) =
+SUM ( fct_yard_unit_economics[gross_margin_kes] )
+
+Total Sales Value (KES) =
+SUM ( fct_yard_unit_economics[sale_price_kes] )
+
+Gross Margin % =
+-- weighted: total margin / total sales value
+DIVIDE ( [Total Gross Margin (KES)], [Total Sales Value (KES)] )
+
+// ---------- Ageing ----------
+
+Avg Days to Sale =
+CALCULATE (
+    AVERAGE ( fct_yard_unit_economics[days_to_sale] ),
+    fct_yard_unit_economics[is_sold] = TRUE ()
+)
+
+Units Over 60 Days =
+CALCULATE (
+    COUNTROWS ( fct_yard_unit_economics ),
+    fct_yard_unit_economics[is_sold] = FALSE (),
+    fct_yard_unit_economics[is_over_60_days] = TRUE (),
+    REMOVEFILTERS ( dim_date )
+)
+
+Units Over 90 Days =
+CALCULATE (
+    COUNTROWS ( fct_yard_unit_economics ),
+    fct_yard_unit_economics[is_sold] = FALSE (),
+    fct_yard_unit_economics[is_over_90_days] = TRUE (),
+    REMOVEFILTERS ( dim_date )
+)
+
+% Stock Aged >90d =
+DIVIDE ( [Units Over 90 Days], [Units In Stock] )
+
+// ---------- Receivables ----------
+
+Total Due (KES) =
+SUM ( fct_customer_receivables[total_due_kes] )
+
+Total Collected (KES) =
+SUM ( fct_customer_receivables[total_collected_kes] )
+
+Total Arrears (KES) =
+SUM ( fct_customer_receivables[arrears_kes] )
+
+Collection Rate % =
+DIVIDE ( [Total Collected (KES)], [Total Due (KES)] )
+
+Default Rate (90+ DPD) % =
+-- same definition as dbt: share of sales with max days-past-due >= 90 (cash sales count as non-default)
+DIVIDE (
+    CALCULATE (
+        COUNTROWS ( fct_customer_receivables ),
+        fct_customer_receivables[is_default_90plus] = TRUE ()
+    ),
+    COUNTROWS ( fct_customer_receivables )
+)
+
+Default Rate - Financed Sales % =
+-- excludes sales with no instalments (e.g. cash_full)
+DIVIDE (
+    CALCULATE (
+        COUNTROWS ( fct_customer_receivables ),
+        fct_customer_receivables[is_default_90plus] = TRUE (),
+        fct_customer_receivables[instalments_due] > 0
+    ),
+    CALCULATE (
+        COUNTROWS ( fct_customer_receivables ),
+        fct_customer_receivables[instalments_due] > 0
+    )
+)
+
+// ---------- FX ----------
+
+Total FX Gain/Loss (KES) =
+-- positive = gain (KES cost fell between order and clearance)
+SUM ( fct_yard_unit_economics[fx_gain_loss_kes] )
+
+Avg FX Gain/Loss per Import (KES) =
+-- foreign-currency invoices that have already cleared
+CALCULATE (
+    AVERAGE ( fct_yard_unit_economics[fx_gain_loss_kes] ),
+    fct_yard_unit_economics[invoice_ccy] <> "KES",
+    NOT ISBLANK ( fct_yard_unit_economics[fx_clearance_rate] )
+)
+
+// ---------- Capital ----------
+
+Capital Tied Up On Lot (KES) =
+CALCULATE (
+    SUM ( fct_yard_unit_economics[landed_cost_kes] ),
+    fct_yard_unit_economics[is_sold] = FALSE (),
+    NOT ISBLANK ( fct_yard_unit_economics[days_in_stock] ),
+    REMOVEFILTERS ( dim_date )
+)
+
+Capital In Transit (KES) =
+-- ordered but not yet arrived at the as-of date (days_in_stock is blank)
+CALCULATE (
+    SUM ( fct_yard_unit_economics[landed_cost_kes] ),
+    fct_yard_unit_economics[is_sold] = FALSE (),
+    ISBLANK ( fct_yard_unit_economics[days_in_stock] ),
+    REMOVEFILTERS ( dim_date )
+)
+
+Capital In Transit % of Total =
+DIVIDE (
+    [Capital In Transit (KES)],
+    [Capital In Transit (KES)] + [Capital Tied Up On Lot (KES)]
+)
+
+// ---------- Illustrative commercial metric ----------
+
+LGD Assumption =
+-- loss given default from the LGD what-if slicer; 60% when nothing is selected
+SELECTEDVALUE ( LGD[LGD], 0.6 )
+
+Expected Default Loss (KES) =
+-- ILLUSTRATIVE: default rate x LGD x amount due. Cash sales owe nothing, so carry no expected loss.
+[Default Rate (90+ DPD) %] * [LGD Assumption] * [Total Due (KES)]
+
+Margin After Expected Default Loss (KES) =
+[Total Gross Margin (KES)] - [Expected Default Loss (KES)]
+
+Margin After Expected Default Loss % =
+-- Put dim_payment_mode[payment_mode] on rows: compare cash_full vs hire_purchase net return.
+-- Excludes hire-purchase markup income (not exported from dbt), so HP is conservative.
+DIVIDE ( [Margin After Expected Default Loss (KES)], [Total Sales Value (KES)] )

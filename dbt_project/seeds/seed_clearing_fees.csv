@@ -1,0 +1,8 @@
+fee_code,fee_kes,fee_stage,is_assumed,verified_flag
+KEBS_PVOC_INSPECTION,25000,pre_shipment,true,false
+JP_AUCTION_FEE,30000,auction,true,false
+ICMS_CLEARING_AGENT,45000,clearing,true,false
+MOMBASA_PORT_CFS_HANDLING,35000,port,true,false
+INLAND_TRANSPORT,25000,inland,true,false
+NTSA_REGISTRATION,15000,registration,true,false
+INSURANCE,20000,insurance,true,false

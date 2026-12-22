@@ -1,0 +1,9 @@
+# NOTE: path is relative to the CWD, so run dbt from the repo root (as in the Makefile/commands).
+sokogari:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: data/warehouse/sokogari.duckdb
+      schema: staging
+      threads: 1

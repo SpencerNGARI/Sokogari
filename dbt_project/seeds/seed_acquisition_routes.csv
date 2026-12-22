@@ -1,0 +1,5 @@
+route_code,is_imported,base_value_basis,description
+direct_import,true,customs_value_cif,Yard imports directly from an overseas exporter
+jp_auction,true,customs_value_cif,Imported via Japanese auction (adds auction fee)
+local_trade_in,false,depreciated_crsp_local,Previously registered in Kenya; duties already paid
+consignment,false,depreciated_crsp_local,Owner-held stock sold on commission; duties already paid

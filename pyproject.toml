@@ -1,0 +1,22 @@
+[project]
+name = "sokogari"
+version = "0.1.0"
+description = "Sokogari: East African Car Yard Trade Intelligence Platform"
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb",
+    "dbt-duckdb",
+    "pandas",
+    "numpy",
+    "openpyxl",
+    "xlrd",
+    "psycopg[binary]",
+    "pydantic",
+    "scikit-learn",
+    "mlflow",
+    "shap",
+    "matplotlib",
+    "xgboost",
+    "tabulate",
+    "pytest",
+]

@@ -1,0 +1,14 @@
+version: 2
+models:
+  - name: int_tax_rates_current
+    columns:
+      - name: tax_code
+        tests: [unique, not_null]
+  - name: int_vehicle_tax_profile
+    columns:
+      - name: vehicle_id
+        tests: [unique, not_null]
+      - name: import_duty_rate
+        tests: [not_null]
+      - name: vat_rate
+        tests: [not_null]

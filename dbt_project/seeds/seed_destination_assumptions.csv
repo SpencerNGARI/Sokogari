@@ -1,0 +1,7 @@
+country_code,country_name,corridor_regime,rects_required,assumed_dest_duty_pct,currency_code,transit_days_min,transit_days_max,border_fee_usd_assumed,is_assumed,verified_flag
+UG,Uganda,EAC_SCT_RECTS,true,0.40,UGX,5,9,80,true,false
+RW,Rwanda,EAC_SCT_RECTS,true,0.40,RWF,7,12,90,true,false
+BI,Burundi,EAC_SCT_RECTS,true,0.45,BIF,9,15,110,true,false
+TZ,Tanzania,bilateral_cleared_reexport_only,false,0.40,TZS,5,10,70,true,false
+SS,South Sudan,transit_bond_RECTS,true,0.35,SSP,10,20,150,true,false
+DRC,DRC,transit_bond_RECTS,true,0.35,USD,12,25,140,true,false

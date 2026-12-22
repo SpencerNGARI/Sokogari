@@ -1,0 +1,7 @@
+.env
+.venv
+data/warehouse/*.duckdb
+data/simulated/*.csv
+dbt_project/target/
+dbt_project/dbt_packages/
+__pycache__/

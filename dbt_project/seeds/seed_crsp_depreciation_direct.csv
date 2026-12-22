@@ -1,0 +1,8 @@
+age_from_months,age_to_months,depreciation_pct,effective_from,source_note
+12,24,0.20,2024-01-01,KRA valuation template 2025 - direct imports (>1 <=2 yrs)
+24,36,0.30,2024-01-01,>2 <=3 yrs
+36,48,0.40,2024-01-01,>3 <=4 yrs
+48,60,0.50,2024-01-01,>4 <=5 yrs
+60,72,0.55,2024-01-01,>5 <=6 yrs
+72,84,0.60,2024-01-01,>6 <=7 yrs
+84,96,0.65,2024-01-01,>7 <=8 yrs

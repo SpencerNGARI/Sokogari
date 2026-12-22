@@ -1,0 +1,186 @@
+version: 2
+
+models:
+  - name: stg_kra_crsp_vehicles
+    columns:
+      - name: vehicle_id
+        tests: [unique, not_null]
+      - name: make
+        tests:
+          - not_null
+      - name: model
+        tests:
+          - not_null
+      - name: crsp_kes
+        tests:
+          - not_null:
+              # 2 Mazda MX-30 rows have no CRSP in the source sheet; warn, don't drop
+              config: {severity: warn}
+  - name: stg_kra_crsp_motorcycles
+    columns:
+      - name: make
+        tests:
+          - not_null
+      - name: crsp_kes
+        tests:
+          - not_null
+  - name: stg_cbk_fx_rates
+    data_tests:
+      - unique:
+          column_name: "(rate_date || '|' || currency_code)"
+    columns:
+      - name: rate_date
+        tests:
+          - not_null
+      - name: currency_code
+        tests:
+          - not_null
+      - name: kes_per_unit
+        tests:
+          - not_null
+      - name: is_target_currency
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+  - name: stg_knbs_annual_registrations
+    data_tests:
+      - unique:
+          column_name: "(year || '|' || vehicle_type)"
+    columns:
+      - name: vehicle_type
+        tests:
+          - not_null
+      - name: year
+        tests:
+          - not_null
+      - name: registrations
+        tests:
+          - not_null
+      - name: is_provisional
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+      - name: is_total_row
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+  - name: stg_knbs_monthly_registrations
+    data_tests:
+      - unique:
+          column_name: "(month_date || '|' || vehicle_type)"
+    columns:
+      - name: vehicle_type
+        tests:
+          - not_null
+      - name: month_date
+        tests:
+          - not_null
+      - name: registrations
+        tests:
+          - not_null
+      - name: is_provisional
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+      - name: is_total_row
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+  - name: stg_kra_depreciation_schedules
+    columns:
+      - name: source_file
+        tests:
+          - not_null
+      - name: source_sheet
+        tests:
+          - not_null
+      - name: row_index
+        tests:
+          - not_null
+
+  - name: stg_sim_acquisitions
+    columns:
+      - name: acq_id
+        tests: [unique, not_null]
+      - name: vehicle_id
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_kra_crsp_vehicles'), field: vehicle_id}}
+      - name: acq_mode
+        tests:
+          - accepted_values: {values: [direct_import, jp_auction, local_trade_in, consignment]}
+      - name: order_date
+        tests: [not_null]
+      - name: arrival_date
+        tests: [not_null]
+      - name: transit_days
+        tests:
+          - not_null
+      - name: invoice_ccy
+        tests:
+          - accepted_values: {values: [USD, JPY, KES]}
+      - name: is_simulated
+        tests:
+          - accepted_values: {values: [true], quote: false}
+  - name: stg_sim_sales
+    columns:
+      - name: sale_id
+        tests: [unique, not_null]
+      - name: acq_id
+        tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('stg_sim_acquisitions'), field: acq_id}}
+      - name: payment_mode
+        tests:
+          - accepted_values: {values: [cash_full, hire_purchase, bank_sacco_finance, trade_in_top_up, layby, order_on_demand]}
+      - name: sale_price_kes
+        tests: [not_null]
+      - name: is_simulated
+        tests:
+          - accepted_values: {values: [true], quote: false}
+  - name: stg_sim_payments
+    columns:
+      - name: payment_id
+        tests: [unique, not_null]
+      - name: sale_id
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_sim_sales'), field: sale_id}}
+      - name: payment_status
+        tests:
+          - accepted_values: {values: [on_time, late, missed]}
+      - name: payment_channel
+        tests:
+          - accepted_values: {values: [mpesa, bank, cash]}
+      - name: is_simulated
+        tests:
+          - accepted_values: {values: [true], quote: false}
+
+  - name: stg_sim_transit_deals
+    columns:
+      - name: deal_id
+        tests: [unique, not_null]
+      - name: vehicle_id
+        tests:
+          - not_null
+          - relationships: {arguments: {to: ref('stg_kra_crsp_vehicles'), field: vehicle_id}}
+      - name: flow_type
+        tests:
+          - not_null
+          - accepted_values: {values: [transit_sct_rects, cleared_reexport_assumed]}
+      - name: dest_country
+        tests:
+          - not_null
+          - accepted_values: {values: [UG, RW, BI, TZ, SS, DRC]}
+          - relationships: {arguments: {to: ref('seed_destination_assumptions'), field: country_code}}
+      - name: transit_days
+        tests: [not_null]
+      - name: net_margin_kes
+        tests: [not_null]
+      - name: fx_gain_loss_kes
+        tests: [not_null]
+      - name: rule_verified
+        tests:
+          - accepted_values: {values: [false], quote: false}
+      - name: is_assumed
+        tests:
+          - accepted_values: {values: [true, false], quote: false}
+      - name: is_simulated
+        tests:
+          - accepted_values: {values: [true], quote: false}

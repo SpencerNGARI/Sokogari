@@ -1,0 +1,44 @@
+name: sokogari
+version: "0.1.0"
+config-version: 2
+profile: sokogari
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  crsp_dealer_margin_pct: 0.25   # margin KRA strips from CRSP (per worked example)
+  # as_of_date: "2026-12-22"     # optional; defaults to current_date
+
+models:
+  sokogari:
+    staging:
+      +materialized: view
+      +schema: staging
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+    marts:
+      +materialized: table
+      +schema: marts
+
+seeds:
+  sokogari:
+    +schema: seeds
+    seed_kra_tax_rates:
+      +column_types: {rate: double, effective_from: date, effective_to: date, verified_flag: boolean}
+    seed_crsp_depreciation_direct:
+      +column_types: {age_from_months: integer, age_to_months: integer, depreciation_pct: double, effective_from: date}
+    seed_crsp_depreciation_local:
+      +column_types: {age_years: integer, depreciation_pct: double, effective_from: date}
+    seed_clearing_fees:
+      +column_types: {fee_kes: double, is_assumed: boolean, verified_flag: boolean}
+    seed_acquisition_routes:
+      +column_types: {is_imported: boolean}
+    seed_destination_assumptions:
+      +column_types: {rects_required: boolean, assumed_dest_duty_pct: double, transit_days_min: integer, transit_days_max: integer, border_fee_usd_assumed: double, is_assumed: boolean, verified_flag: boolean}
+    seed_route_fee_stages:
+      +column_types: {is_assumed: boolean}

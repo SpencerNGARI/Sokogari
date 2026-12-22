@@ -1,0 +1,12 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: kra_crsp_vehicles
+      - name: kra_crsp_motorcycles
+      - name: kra_crsp_other_raw
+      - name: kra_depreciation_schedules
+      - name: cbk_fx_rates
+      - name: knbs_annual_registrations
+      - name: knbs_monthly_registrations

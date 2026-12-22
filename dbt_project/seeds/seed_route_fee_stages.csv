@@ -1,0 +1,17 @@
+route_code,fee_stage,is_assumed
+direct_import,pre_shipment,true
+direct_import,clearing,true
+direct_import,port,true
+direct_import,inland,true
+direct_import,registration,true
+direct_import,insurance,true
+jp_auction,pre_shipment,true
+jp_auction,auction,true
+jp_auction,clearing,true
+jp_auction,port,true
+jp_auction,inland,true
+jp_auction,registration,true
+jp_auction,insurance,true
+local_trade_in,registration,true
+local_trade_in,insurance,true
+consignment,insurance,true

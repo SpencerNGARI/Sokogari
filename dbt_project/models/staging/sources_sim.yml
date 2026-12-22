@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: raw_sim
+    schema: raw_sim
+    description: Synthetic yard data (is_simulated = true). Loaded by src/ingest/load_simulated.py
+    tables:
+      - name: sim_acquisitions
+      - name: sim_sales
+      - name: sim_payments
+      - name: sim_transit_deals
