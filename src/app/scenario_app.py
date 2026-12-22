@@ -5,7 +5,11 @@ fees and destination duties are unverified assumptions.
 """
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
+import threading
+import urllib.request
 from pathlib import Path
 
 import duckdb
@@ -19,6 +23,7 @@ from kra_formula import AURIS, auris_check, calc_duties  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DB = ROOT / "data" / "warehouse" / "sokogari.duckdb"
+DEFAULT_DUCKDB_URL = "https://github.com/SpencerNGARI/Sokogari/releases/download/v1.0.0-data/sokogari.duckdb"
 FINANCED = ("hire_purchase", "bank_sacco_finance", "layby")
 # Palette: slate = baseline, blue / amber = scenario or shocked, red ONLY for negative margins and defaults
 C_BASE, C_BLUE, C_AMBER, C_NEG, C_MUTED = "#0F172A", "#2563EB", "#D97706", "#DC2626", "#94A3B8"
@@ -42,6 +47,46 @@ st.markdown("""
 
 
 # ---------------------------------------------------------------- data access (read-only)
+# ---------------------------------------------------------------- warehouse download (e.g. Streamlit Cloud)
+def warehouse_url() -> str:
+    """DUCKDB_URL from Streamlit secrets, then the environment, then the default GitHub Release asset."""
+    try:
+        url = st.secrets.get("DUCKDB_URL")
+    except Exception:           # no secrets file configured
+        url = None
+    return url or os.getenv("DUCKDB_URL") or DEFAULT_DUCKDB_URL
+
+
+@st.cache_resource
+def _download_lock() -> threading.Lock:
+    return threading.Lock()     # one download at a time across concurrent sessions
+
+
+def download_warehouse(url: str) -> None:
+    """Download to a temp file in the same folder, check it looks like DuckDB, then rename atomically."""
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    tmp_name = None
+    try:
+        with _download_lock():
+            if DB.exists():
+                return
+            req = urllib.request.Request(url, headers={"User-Agent": "sokogari-app"})
+            with urllib.request.urlopen(req, timeout=120) as resp, tempfile.NamedTemporaryFile(
+                    dir=DB.parent, prefix="sokogari_", suffix=".part", delete=False) as tmp:
+                tmp_name = tmp.name
+                while chunk := resp.read(1024 * 1024):
+                    tmp.write(chunk)
+            with open(tmp_name, "rb") as f:
+                header = f.read(16)
+            if len(header) < 16 or header[8:12] != b"DUCK":
+                raise ValueError("downloaded file is not a DuckDB database")
+            os.replace(tmp_name, DB)   # atomic: a partial download never becomes sokogari.duckdb
+            tmp_name = None
+    finally:
+        if tmp_name and os.path.exists(tmp_name):
+            os.remove(tmp_name)
+
+
 @st.cache_resource
 def get_con() -> duckdb.DuckDBPyConnection:
     return duckdb.connect(str(DB), read_only=True)
@@ -100,9 +145,19 @@ st.caption("East African car yard trade intelligence — scenario & showcase")
 st.markdown(f'<div class="banner">{BANNER}</div>', unsafe_allow_html=True)
 
 if not DB.exists():
-    st.error(f"Warehouse not found at {DB.relative_to(ROOT)}. Build it first (see the README Quickstart): "
-             "ingest, dbt seed/run, simulators, dbt run.")
-    st.stop()
+    url = warehouse_url()
+    try:
+        with st.spinner("Downloading Sokogari warehouse..."):
+            download_warehouse(url)
+    except Exception as exc:
+        st.error(f"Could not download the warehouse from {url}\n\n{type(exc).__name__}: {exc}\n\n"
+                 f"Fix: publish `sokogari.duckdb` as a GitHub Release asset and set `DUCKDB_URL` (Streamlit secrets "
+                 f"or environment variable) to its URL, or build it locally at `{DB.relative_to(ROOT)}` "
+                 "(see the README Quickstart).")
+        st.stop()
+    if not DB.exists():
+        st.error(f"Warehouse still missing at {DB.relative_to(ROOT)} after download.")
+        st.stop()
 
 tab1, tab2, tab3, tab4 = st.tabs(["Executive Overview", "KRA Tax & Duty Simulator", "FX Sensitivity",
                                   "Transit & Credit Risk"])
